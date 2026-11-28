@@ -88,6 +88,48 @@ public class OcrHelper {
                                 }
                                 if (best != null) out.add(new Parser.Item(ta + " " + best.getText().trim(), ra.height(), ra.top));
                             }
+                            // palabra por palabra: "20" "min" sobre "9,4" "km", aunque haya texto pegado al lado
+                            List<Object[]> mins = new ArrayList<Object[]>(), kms = new ArrayList<Object[]>();
+                            for (Text.TextBlock b : t.getTextBlocks()) {
+                                for (Text.Line l : b.getLines()) {
+                                    List<Text.Element> els = l.getElements();
+                                    for (int i = 0; i < els.size(); i++) {
+                                        Text.Element e = els.get(i);
+                                        Rect r = e.getBoundingBox();
+                                        if (r == null || excluded(r, exclude)) continue;
+                                        String tx = e.getText().trim();
+                                        String num = null, unit = null;
+                                        Rect rr = new Rect(r);
+                                        java.util.regex.Matcher one = java.util.regex.Pattern
+                                                .compile("(?i)^(\\d+(?:[.,]\\d+)?)(min\\.?|km|m)$").matcher(tx);
+                                        if (one.find()) { num = one.group(1); unit = one.group(2); }
+                                        else if (tx.matches("^\\d+(?:[.,]\\d+)?$") && i + 1 < els.size()) {
+                                            String nx = els.get(i + 1).getText().trim();
+                                            if (nx.matches("(?i)^(min\\.?|km|m)$")) {
+                                                num = tx; unit = nx;
+                                                Rect r2 = els.get(i + 1).getBoundingBox();
+                                                if (r2 != null) rr.union(r2);
+                                            }
+                                        }
+                                        if (num == null) continue;
+                                        if (unit.toLowerCase().startsWith("min")) mins.add(new Object[]{num, rr});
+                                        else kms.add(new Object[]{num + " " + unit.toLowerCase(), rr});
+                                    }
+                                }
+                            }
+                            for (Object[] a : mins) {
+                                Rect ra = (Rect) a[1];
+                                Object[] best = null;
+                                int bestDy = Integer.MAX_VALUE;
+                                for (Object[] k : kms) {
+                                    Rect rk = (Rect) k[1];
+                                    int dy = rk.top - ra.top;
+                                    if (dy < ra.height() / 2 || dy > ra.height() * 3) continue;
+                                    if (Math.abs(rk.centerX() - ra.centerX()) > Math.max(ra.width(), rk.width())) continue;
+                                    if (dy < bestDy) { bestDy = dy; best = k; }
+                                }
+                                if (best != null) out.add(new Parser.Item(a[0] + " min " + best[0], ra.height(), ra.top));
+                            }
                             for (Text.TextBlock b : t.getTextBlocks()) {
                                 Rect bb = b.getBoundingBox();
                                 if (bb != null && excluded(bb, exclude)) continue;

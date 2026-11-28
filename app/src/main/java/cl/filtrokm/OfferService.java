@@ -321,7 +321,8 @@ public class OfferService extends AccessibilityService {
         boolean emptyScreen = o.price == 0 && items.size() < 6;
         if (OcrHelper.supported() && ((o.price > 0 && o.pairs == 0) || emptyScreen)) {
             final String key = emptyScreen ? "" : pkg + "|" + o.price;
-            if (!emptyScreen && key.equals(lastOcrKey) && lastOcrOffer != null) { handle(lastOcrOffer); return; }
+            if (!emptyScreen && key.equals(lastOcrKey) && lastOcrOffer != null
+                    && SystemClock.uptimeMillis() - lastOcrAt < 4000) { handle(lastOcrOffer); return; }
             long now = SystemClock.uptimeMillis();
             long gap = emptyScreen ? (card != null ? 1500 : 2000) : 1200;
             if (ocrBusy || now - lastOcr < gap) {
@@ -357,8 +358,10 @@ public class OfferService extends AccessibilityService {
                     o2.viaOcr = true;
                     if (o2.price == 0) o2 = fallback;
                     saveDiag(fpkg + " +imagen", all, o2);
-                    if (!o2.partial() && key.length() > 0) { lastOcrKey = key; lastOcrOffer = o2; }
+                    if (!o2.partial() && key.length() > 0) { lastOcrKey = key; lastOcrOffer = o2; lastOcrAt = SystemClock.uptimeMillis(); }
                     handle(o2);
+                    // faltan datos (o se puede haber movido el mapa): volver a leer aunque la app no avise
+                    if (o2.partial() && !pending) { pending = true; h.postDelayed(analyzeR, 1300); }
                 }
             });
             } }, 180);
@@ -368,6 +371,7 @@ public class OfferService extends AccessibilityService {
     }
 
     boolean lastListMode;
+    long lastOcrAt;
     String lastOcrKey = "";
     Parser.Offer lastOcrOffer;
     boolean ocrBusy;
