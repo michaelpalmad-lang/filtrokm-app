@@ -351,7 +351,8 @@ public class OfferService extends AccessibilityService {
                     all.addAll(ocr);
                     lastListMode = Parser.isListScreen(all);
                     if (lastListMode) all = Parser.firstCard(all); // solo el primer viaje de la lista
-                    Parser.Offer o2 = Parser.parse(all);
+                    boolean isInDrive = "inDrive".equals(Parser.appName(fpkg));
+                    Parser.Offer o2 = isInDrive ? Parser.parseInDrive(all) : Parser.parse(all);
                     o2.app = Parser.appName(fpkg);
                     o2.viaOcr = true;
                     if (o2.price == 0) o2 = fallback;

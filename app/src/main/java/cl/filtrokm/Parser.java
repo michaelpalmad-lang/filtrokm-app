@@ -239,6 +239,68 @@ public class Parser {
         return best;
     }
 
+    static final Pattern LABEL = Pattern.compile(
+            "^(\\d+)\\s*min\\.?\\s+(\\d+(?:[.,]\\d+)?)\\s*(km|m)$", Pattern.CASE_INSENSITIVE);
+    static final Pattern TILDE = Pattern.compile("^[~∼\\-–]\\s*(\\d+(?:[.,]\\d+)?)\\s*km$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * inDrive: los km salen SOLO de las dos etiquetas del mapa ("N min" sobre "X km"),
+     * que están por encima del precio. Total = suma de las dos. Si falta una → incompleto.
+     */
+    public static Offer parseInDrive(List<Item> items) {
+        Offer o = parse(items); // precio, forma de pago, % de servicio, etc.
+        // altura del precio en la imagen: las etiquetas del mapa están más arriba
+        int priceY = Integer.MAX_VALUE, priceH = 0;
+        for (Item it : items) {
+            if (it.y >= 0 && isPrice(it.text) && it.h > priceH) { priceH = it.h; priceY = it.y; }
+        }
+        Double tilde = null;
+        for (Item it : items) { // primero lo que entrega la accesibilidad (más confiable)
+            Matcher m = TILDE.matcher(it.text.trim());
+            if (it.y < 0 && m.find()) { tilde = num(m.group(1)); break; }
+        }
+        if (tilde == null) for (Item it : items) {
+            Matcher m = TILDE.matcher(it.text.trim());
+            if (m.find()) { tilde = num(m.group(1)); break; }
+        }
+        List<double[]> labels = new ArrayList<double[]>();
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
+        for (Item it : items) {
+            if (it.y < 0 || it.y >= priceY) continue;
+            Matcher m = LABEL.matcher(it.text.trim());
+            if (!m.find()) continue;
+            double min = Integer.parseInt(m.group(1));
+            double km = num(m.group(2));
+            if (m.group(3).equalsIgnoreCase("m")) km /= 1000.0;
+            if (km <= 0 || km > 300 || min > 600) continue;
+            if (seen.add(Math.round(min) + "|" + Math.round(km * 10))) labels.add(new double[]{min, km});
+        }
+        o.pairs = labels.size();
+        o.tripMissing = false;
+        o.pickupKm = -1; o.pickupMin = -1;
+        if (labels.size() == 2) {
+            o.km = labels.get(0)[1] + labels.get(1)[1];
+            o.min = labels.get(0)[0] + labels.get(1)[0];
+            if (tilde != null) for (double[] l : labels) if (Math.abs(l[1] - tilde) < 0.05) { o.pickupKm = l[1]; o.pickupMin = l[0]; }
+        } else if (labels.size() > 2 && tilde != null) {
+            double[] pick = null, trip = null;
+            for (double[] l : labels) {
+                if (Math.abs(l[1] - tilde) < 0.05) { if (pick == null) pick = l; }
+                else if (trip == null || l[1] > trip[1]) trip = l;
+            }
+            if (pick != null && trip != null) {
+                o.km = pick[1] + trip[1]; o.min = pick[0] + trip[0];
+                o.pickupKm = pick[1]; o.pickupMin = pick[0];
+            } else { o.tripMissing = true; o.km = tilde; o.min = 0; }
+        } else {
+            o.tripMissing = true; // falta una etiqueta: no se da veredicto
+            o.km = tilde != null ? tilde : (labels.isEmpty() ? 0 : labels.get(0)[1]);
+            o.min = 0;
+        }
+        o.valid = o.price > 0 && o.km > 0.05;
+        return o;
+    }
+
     /** ¿La pantalla es una lista de viajes ("Centro de viajes" de DiDi)? */
     public static boolean isListScreen(List<Item> items) {
         for (Item it : items) {
