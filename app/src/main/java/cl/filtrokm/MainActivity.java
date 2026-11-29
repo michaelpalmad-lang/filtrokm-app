@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         // ---------- apps ----------
         title("Apps en monitoreo");
         final SharedPreferences spp = Prefs.sp(this);
-        appSwitch("Uber", "appUber", spp);
+        appSwitch("Cabify", "appCabify", spp);
         appSwitch("DiDi", "appDidi", spp);
         appSwitch("inDrive", "appIndrive", spp);
 
@@ -122,11 +122,11 @@ public class MainActivity extends Activity {
         eHora = field("Mínimo $ por hora", fmt(pr.minPerHour), true);
         ePick = field("Máximo km de recogida (0 = sin filtro)", fmt(pr.maxPickupKm), true);
         title("Descuentos");
-        eComU = field("Comisión Uber % (0 si el precio que muestra ya es tu ganancia)", fmt(pr.comUber), true);
+        eComU = field("Comisión Cabify % (0: el precio \"para ti\" ya viene sin comisión)", fmt(pr.comCabify), true);
         eComD = field("Comisión DiDi % (0 si el precio que muestra ya es tu ganancia)", fmt(pr.comDidi), true);
         eComDP = field("Comisión DiDi \"Pon Tu Precio\" % (paga el pasajero: 15,33)", fmt(pr.comDidiPtp), true);
         eComI = field("Comisión inDrive % (10,6% + IVA = 12,61%)", fmt(pr.comIndrive), true);
-        eRetU = field("Retención Uber % (boleta honorarios 2026: 15,25)", fmt(pr.retUber), true);
+        eRetU = field("Retención Cabify % (boleta honorarios 2026: 15,25)", fmt(pr.retCabify), true);
         eRetD = field("Retención DiDi % (boleta honorarios 2026: 15,25)", fmt(pr.retDidi), true);
         eRetI = field("Retención inDrive % (no retiene: 0)", fmt(pr.retIndrive), true);
         title("Bencina (opcional)");
@@ -208,9 +208,9 @@ public class MainActivity extends Activity {
         // al abrir la app: revisa si hay versión nueva y se actualiza sola
         if (System.currentTimeMillis() - lastCheck > 10 * 60 * 1000L) checkUpdate(true);
         SharedPreferences sp = Prefs.sp(this);
-        seen.setText(sp.getString("seenPkgs", "Todavía nada. Abre Uber, DiDi o inDrive con el monitoreo encendido."));
+        seen.setText(sp.getString("seenPkgs", "Todavía nada. Abre Cabify, DiDi o inDrive con el monitoreo encendido."));
         StringBuilder d = new StringBuilder();
-        for (String app : new String[]{"DiDi", "Uber", "inDrive"}) {
+        for (String app : new String[]{"DiDi", "Cabify", "inDrive"}) {
             d.append("===== ").append(app).append(" =====\n");
             String ok = sp.getString("diagOk_" + app, null);
             String last = sp.getString("diag_" + app, null);
@@ -260,11 +260,11 @@ public class MainActivity extends Activity {
                 .putString("costoKm", eCost.getText().toString().trim())
                 .putString("precioLitro", eLitro.getText().toString().trim())
                 .putString("rendimiento", eRend.getText().toString().trim())
-                .putString("comUber", eComU.getText().toString().trim())
+                .putString("comCabify", eComU.getText().toString().trim())
                 .putString("comDidi", eComD.getText().toString().trim())
                 .putString("comDidiPtp", eComDP.getText().toString().trim())
                 .putString("comIndrive", eComI.getText().toString().trim())
-                .putString("retUber", eRetU.getText().toString().trim())
+                .putString("retCabify", eRetU.getText().toString().trim())
                 .putString("retDidi", eRetD.getText().toString().trim())
                 .putString("retIndrive", eRetI.getText().toString().trim())
                 .putString("pkgs", ePkgs.getText().toString().trim())
@@ -296,10 +296,10 @@ public class MainActivity extends Activity {
 
     static String guessApp(String t) {
         String l = t.toLowerCase();
-        if (l.contains("ubercab")) return "Uber";
+        if (l.contains("cabify") || l.contains("para ti") || l.contains("en app")) return "Cabify";
         if (l.contains("didi") || l.contains("tarifa base")) return "DiDi";
         if (l.contains("indriver") || l.contains("aceptar por")) return "inDrive";
-        return "Uber";
+        return "Cabify";
     }
 
     // ---------- helpers UI ----------

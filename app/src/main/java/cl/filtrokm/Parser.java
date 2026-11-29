@@ -74,6 +74,7 @@ public class Parser {
     public static String appName(String pkg) {
         if (pkg == null) return "";
         String p = pkg.toLowerCase(Locale.ROOT);
+        if (p.contains("cabify")) return "Cabify";
         if (p.contains("uber")) return "Uber";
         if (p.contains("didi")) return "DiDi";
         if (p.contains("indriver") || p.contains("indrive")) return "inDrive";

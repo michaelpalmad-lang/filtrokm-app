@@ -17,7 +17,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lee la pantalla de Uber/DiDi/inDrive y muestra la tarjeta flotante. */
+/** Lee la pantalla de Cabify/DiDi/inDrive y muestra la tarjeta flotante. */
 public class OfferService extends AccessibilityService {
 
     static final long THROTTLE_MS = 350, HIDE_AFTER_MS = 1500, MAX_SHOW_MS = 60000;
@@ -256,7 +256,7 @@ public class OfferService extends AccessibilityService {
         List<Parser.Item> items = new ArrayList<Parser.Item>();
         for (String l : MainActivity.SAMPLE.split("\n")) items.add(new Parser.Item(l, 0));
         Parser.Offer o = Parser.parse(items);
-        o.app = "Uber";
+        o.app = "Cabify";
         prefs = Prefs.load(this);
         dismissedSig = "";
         show(o);

@@ -20,7 +20,7 @@ public class CardBuilder {
 
     public static View build(Context c, Parser.Offer o, Prefs p, View.OnClickListener onClose) {
         if (o.partial()) return buildPartial(c, o, p, onClose);
-        // ganancia final = precio - comisión - retención (solo Uber/DiDi) - combustible
+        // ganancia final = precio - comisión - retención (Cabify/DiDi) - combustible
         double com = o.price * comPct(o, p) / 100.0;
         double ret = (o.price - com) * p.retention(o.app) / 100.0;
         double fuel = p.costPerKm * o.km;
