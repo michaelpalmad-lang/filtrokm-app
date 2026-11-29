@@ -79,7 +79,7 @@ public class OcrHelper {
                                 for (Text.Line b : lines) {
                                     if (b == a) continue;
                                     String tb = b.getText().trim();
-                                    if (!tb.matches("(?i)^\\d+(?:[.,]\\d+)?\\s*(km|m)$")) continue;
+                                    if (!tb.matches("(?i)^\\d+(?:[.,]\\d+)?\\s*(km|metros?|mts?|m)$")) continue;
                                     Rect rb = b.getBoundingBox();
                                     int dy = rb.top - ra.top;
                                     if (dy <= 0 || dy > ra.height() * 3) continue;
@@ -101,11 +101,11 @@ public class OcrHelper {
                                         String num = null, unit = null;
                                         Rect rr = new Rect(r);
                                         java.util.regex.Matcher one = java.util.regex.Pattern
-                                                .compile("(?i)^(\\d+(?:[.,]\\d+)?)(min\\.?|km|m)$").matcher(tx);
+                                                .compile("(?i)^(\\d+(?:[.,]\\d+)?)(min\\.?|km|metros?|mts?|m)$").matcher(tx);
                                         if (one.find()) { num = one.group(1); unit = one.group(2); }
                                         else if (tx.matches("^\\d+(?:[.,]\\d+)?$") && i + 1 < els.size()) {
                                             String nx = els.get(i + 1).getText().trim();
-                                            if (nx.matches("(?i)^(min\\.?|km|m)$")) {
+                                            if (nx.matches("(?i)^(min\\.?|km|metros?|mts?|m)$")) {
                                                 num = tx; unit = nx;
                                                 Rect r2 = els.get(i + 1).getBoundingBox();
                                                 if (r2 != null) rr.union(r2);

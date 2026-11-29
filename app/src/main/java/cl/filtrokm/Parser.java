@@ -52,21 +52,21 @@ public class Parser {
 
     // "1 h 5 min (40 km)" o "3 min (0.6 km)"
     static final Pattern PAIR = Pattern.compile(
-            "(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min\\s*\\(\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|m)\\s*\\)",
+            "(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min\\s*\\(\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\s*\\)",
             Pattern.CASE_INSENSITIVE);
 
     // "13.2 km  33 min" (inDrive) o "A 900 m · 3 min"
     static final Pattern PAIR_KM_MIN = Pattern.compile(
-            "(?<![\\d.,])(\\d+(?:[.,]\\d+)?)\\s*(km|m)\\b[\\s·•|,-]*(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min",
+            "(?<![\\d.,])(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b[\\s·•|,-]*(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min",
             Pattern.CASE_INSENSITIVE);
 
     // "12 min · 4,5 km"
     static final Pattern PAIR_MIN_KM = Pattern.compile(
-            "(?<![\\d+])(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min\\.?[\\s·•|,-]*(\\d+(?:[.,]\\d+)?)\\s*(km|m)\\b",
+            "(?<![\\d+])(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min\\.?[\\s·•|,-]*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b",
             Pattern.CASE_INSENSITIVE);
 
     static final Pattern KM = Pattern.compile(
-            "(?<![\\d.,])(\\d+(?:[.,]\\d+)?)\\s*(km|m)\\b", Pattern.CASE_INSENSITIVE);
+            "(?<![\\d.,])(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b", Pattern.CASE_INSENSITIVE);
 
     static final Pattern MIN = Pattern.compile(
             "(?<![\\d+])(?:(\\d+)\\s*h(?:rs?|oras?)?\\s*)?(\\d+)\\s*min", Pattern.CASE_INSENSITIVE);
@@ -113,9 +113,9 @@ public class Parser {
             for (double[] p : pairs) { o.min += p[0]; o.km += p[1]; }
             if (pairs.size() >= 2) {
                 int pi = 0;
-                Matcher tl = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*km", Pattern.CASE_INSENSITIVE).matcher(all);
+                Matcher tl = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b", Pattern.CASE_INSENSITIVE).matcher(all);
                 if (tl.find()) { // inDrive: "~2,7 km" es la distancia de recogida
-                    double pk = num(tl.group(1));
+                    double pk = dist(tl.group(1), tl.group(2));
                     for (int i = 0; i < pairs.size(); i++) if (Math.abs(pairs.get(i)[1] - pk) < 0.05) { pi = i; break; }
                 }
                 o.pickupMin = pairs.get(pi)[0]; o.pickupKm = pairs.get(pi)[1];
@@ -125,7 +125,7 @@ public class Parser {
             Matcher k = KM.matcher(all);
             while (k.find()) {
                 double v = num(k.group(1));
-                if (k.group(2).equalsIgnoreCase("m")) v /= 1000.0;
+                if (isMeters(k.group(2))) v /= 1000.0;
                 kms.add(v);
                 o.km += v;
             }
@@ -141,9 +141,9 @@ public class Parser {
         }
         // inDrive: recogida = "~X km" de la tarjeta; viaje = etiqueta del mapa con otra distancia.
         // Se arma el total solo con esos dos, sin sumar nada repetido.
-        Matcher tl3 = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*km", Pattern.CASE_INSENSITIVE).matcher(all);
+        Matcher tl3 = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b", Pattern.CASE_INSENSITIVE).matcher(all);
         if (tl3.find() && !pairs.isEmpty()) {
-            double pk = num(tl3.group(1));
+            double pk = dist(tl3.group(1), tl3.group(2));
             double[] pick = null, trip = null;
             for (double[] pp : pairs) {
                 if (Math.abs(pp[1] - pk) < 0.05) { if (pick == null || pp[0] > pick[0]) pick = pp; }
@@ -159,9 +159,9 @@ public class Parser {
         }
         o.pairs = pairs.size();
         // inDrive: si todos los pares encontrados son la recogida ("~X km"), falta el viaje
-        Matcher tl2 = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*km", Pattern.CASE_INSENSITIVE).matcher(all);
+        Matcher tl2 = Pattern.compile("~\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)\\b", Pattern.CASE_INSENSITIVE).matcher(all);
         if (tl2.find() && !pairs.isEmpty()) {
-            double pk = num(tl2.group(1));
+            double pk = dist(tl2.group(1), tl2.group(2));
             boolean other = false;
             for (double[] pp : pairs) if (Math.abs(pp[1] - pk) >= 0.05) other = true;
             if (!other) o.tripMissing = true;
@@ -180,7 +180,7 @@ public class Parser {
     static void addPair(List<double[]> pairs, java.util.HashSet<String> seen, String h, String mi, String dist, String unit) {
         double min = (h != null ? Integer.parseInt(h) * 60 : 0) + Integer.parseInt(mi);
         double km = num(dist);
-        if (unit.equalsIgnoreCase("m")) km /= 1000.0;
+        if (isMeters(unit)) km /= 1000.0;
         if (km <= 0 || km > 300 || min > 600) return;
         String key = Math.round(min) + "|" + Math.round(km * 10);
         if (seen.add(key)) pairs.add(new double[]{min, km});
@@ -240,8 +240,8 @@ public class Parser {
     }
 
     static final Pattern LABEL = Pattern.compile(
-            "^(\\d+)\\s*min\\.?\\s+(\\d+(?:[.,]\\d+)?)\\s*(km|m)$", Pattern.CASE_INSENSITIVE);
-    static final Pattern TILDE = Pattern.compile("^[~∼\\-–]\\s*(\\d+(?:[.,]\\d+)?)\\s*km$", Pattern.CASE_INSENSITIVE);
+            "^(\\d+)\\s*min\\.?\\s+(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)$", Pattern.CASE_INSENSITIVE);
+    static final Pattern TILDE = Pattern.compile("^[~∼\\-–]\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|metros?|mts?|m)$", Pattern.CASE_INSENSITIVE);
 
     /**
      * inDrive: los km salen SOLO de las dos etiquetas del mapa ("N min" sobre "X km"),
@@ -257,11 +257,11 @@ public class Parser {
         Double tilde = null;
         for (Item it : items) { // primero lo que entrega la accesibilidad (más confiable)
             Matcher m = TILDE.matcher(it.text.trim());
-            if (it.y < 0 && m.find()) { tilde = num(m.group(1)); break; }
+            if (it.y < 0 && m.find()) { tilde = dist(m.group(1), m.group(2)); break; }
         }
         if (tilde == null) for (Item it : items) {
             Matcher m = TILDE.matcher(it.text.trim());
-            if (m.find()) { tilde = num(m.group(1)); break; }
+            if (m.find()) { tilde = dist(m.group(1), m.group(2)); break; }
         }
         List<double[]> labels = new ArrayList<double[]>();
         java.util.HashSet<String> seen = new java.util.HashSet<String>();
@@ -271,7 +271,7 @@ public class Parser {
             if (!m.find()) continue;
             double min = Integer.parseInt(m.group(1));
             double km = num(m.group(2));
-            if (m.group(3).equalsIgnoreCase("m")) km /= 1000.0;
+            if (isMeters(m.group(3))) km /= 1000.0;
             if (km <= 0 || km > 300 || min > 600) continue;
             if (seen.add(Math.round(min) + "|" + Math.round(km * 10))) labels.add(new double[]{min, km});
         }
@@ -353,6 +353,11 @@ public class Parser {
         if (d.isEmpty()) return 0;
         try { return Long.parseLong(d); } catch (Exception e) { return 0; }
     }
+
+    /** "m", "mt", "mts", "metro", "metros" = metros; "km" = kilómetros */
+    static boolean isMeters(String unit) { return unit != null && !unit.toLowerCase(Locale.ROOT).startsWith("k"); }
+
+    static double dist(String n, String unit) { return isMeters(unit) ? num(n) / 1000.0 : num(n); }
 
     static double num(String s) {
         try { return Double.parseDouble(s.replace(',', '.')); } catch (Exception e) { return 0; }
