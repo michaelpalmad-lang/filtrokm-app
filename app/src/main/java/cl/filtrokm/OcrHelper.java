@@ -139,7 +139,12 @@ public class OcrHelper {
                                     if (sb.length() > 0) sb.append(' ');
                                     sb.append(l.getText());
                                     Rect lb = l.getBoundingBox();
-                                    if (lb != null) h = Math.max(h, lb.height());
+                                    if (lb != null) {
+                                        h = Math.max(h, lb.height());
+                                        Parser.Item li = new Parser.Item(l.getText(), lb.height(), lb.top);
+                                        li.priceOnly = true;
+                                        out.add(li);
+                                    }
                                 }
                                 if (sb.length() > 0) out.add(new Parser.Item(sb.toString(), h, bb != null ? bb.top : -1));
                             }

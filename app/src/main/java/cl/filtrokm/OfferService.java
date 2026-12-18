@@ -266,6 +266,10 @@ public class OfferService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        try { onEvent(e); } catch (Throwable ignored) { }
+    }
+
+    void onEvent(AccessibilityEvent e) {
         if (e == null) return;
         CharSequence p = e.getPackageName();
         String pkg = p == null ? null : p.toString();
@@ -283,6 +287,10 @@ public class OfferService extends AccessibilityService {
     }
 
     void analyze() {
+        try { analyzeInner(); } catch (Throwable t) { ocrBusy = false; }
+    }
+
+    void analyzeInner() {
         lastRun = SystemClock.uptimeMillis();
         prefs = Prefs.load(this);
         List<Parser.Item> items = new ArrayList<Parser.Item>();
@@ -336,14 +344,19 @@ public class OfferService extends AccessibilityService {
             final String fpkg = pkg;
             final Parser.Offer fallback = o;
             // En la lista de viajes no se esconde la tarjeta (evita parpadeo); se ignora lo que tapa
-            final boolean keepCard = lastListMode;
+            // Solo se esconden tarjeta y burbuja la primera vez (sin tarjeta en pantalla).
+            // Después se relee sin esconder nada (no pestañea) y se ignora lo que queda debajo de ellas.
+            final boolean keepCard = lastListMode || card != null;
             final View hidden = keepCard ? null : card;
-            final View hiddenB = bubble;
+            final View hiddenB = keepCard ? null : bubble;
             if (hidden != null) hidden.setAlpha(0f);
             if (hiddenB != null) hiddenB.setAlpha(0f);
             h.postDelayed(new Runnable() { public void run() {
-            OcrHelper.capture(OfferService.this, overlayRects(keepCard), new OcrHelper.Callback() {
+            OcrHelper.capture(OfferService.this, overlayRects(keepCard, keepCard), new OcrHelper.Callback() {
                 public void done(List<Parser.Item> ocr) {
+                    try { doneInner(ocr); } catch (Throwable t) { ocrBusy = false; }
+                }
+                void doneInner(List<Parser.Item> ocr) {
                     ocrBusy = false;
                     if (hidden != null) hidden.setAlpha(1f);
                     if (hiddenB != null) hiddenB.setAlpha(1f);
@@ -377,9 +390,9 @@ public class OfferService extends AccessibilityService {
     boolean ocrBusy;
     long lastOcr;
 
-    List<Rect> overlayRects(boolean withCard) {
+    List<Rect> overlayRects(boolean withCard, boolean withBubble) {
         List<Rect> r = new ArrayList<Rect>();
-        for (View v : new View[]{menu, target, withCard ? card : null}) {
+        for (View v : new View[]{menu, target, withCard ? card : null, withBubble ? bubble : null}) {
             if (v == null) continue;
             int[] loc = new int[2];
             v.getLocationOnScreen(loc);

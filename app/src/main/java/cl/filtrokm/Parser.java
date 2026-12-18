@@ -19,6 +19,7 @@ public class Parser {
         public String text;
         public int h; // alto en pantalla (sirve para elegir el precio, que es el texto más grande)
         public int y = -1; // posición vertical en pantalla (solo lectura de imagen)
+        public boolean priceOnly; // línea suelta de la imagen: solo sirve para elegir el precio
         public Item(String t, int h) { this.text = t; this.h = h; }
         public Item(String t, int h, int y) { this.text = t; this.h = h; this.y = y; }
     }
@@ -82,13 +83,16 @@ public class Parser {
     }
 
     public static Offer parse(List<Item> raw) {
-        List<Item> items = dedupe(raw);
+        List<Item> dist = new ArrayList<Item>();
+        for (Item it : raw) if (!it.priceOnly) dist.add(it);
+        List<Item> items = dedupe(dist);
         StringBuilder sb = new StringBuilder();
         for (Item it : items) sb.append(it.text).append('\n');
         String all = sb.toString();
 
         Offer o = new Offer();
-        o.price = pickPrice(items, all);
+        // el precio se elige también entre las líneas sueltas (el bloque del precio puede venir pegado a otras líneas)
+        o.price = pickPrice(dedupe(raw), all);
 
         // pares tiempo/distancia, buscados dentro de cada texto y sin repetir
         List<double[]> pairs = new ArrayList<double[]>();
