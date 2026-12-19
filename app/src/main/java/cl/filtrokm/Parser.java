@@ -43,7 +43,9 @@ public class Parser {
 
         public double perKm() { return km > 0 ? price / km : 0; }
         public double perHour() { return min > 0 ? price / (min / 60.0) : 0; }
-        public String sig() { return price + "|" + Math.round(km * 10) + "|" + Math.round(min); }
+        public String sig() {
+            return price + "|" + Math.round(km * 10) + "|" + Math.round(min) + "|" + ponTuPrecio + "|" + pago + "|" + feePct;
+        }
     }
 
     // grupo1 = "+" (bono incluido, se ignora) · grupo2 = monto · grupo3 = "/km" "/h" (se ignora)

@@ -162,7 +162,8 @@ public class OcrHelper {
 
     static boolean excluded(Rect r, List<Rect> ex) {
         if (ex == null) return false;
-        for (Rect e : ex) if (Rect.intersects(r, e)) return true;
+        // solo se descarta lo que queda realmente debajo de la tarjeta/burbuja (su centro adentro)
+        for (Rect e : ex) if (e.contains(r.centerX(), r.centerY())) return true;
         return false;
     }
 }
