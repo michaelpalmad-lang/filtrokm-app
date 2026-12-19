@@ -104,19 +104,25 @@ public class Parser {
             String t = it.text;
             Matcher m = PAIR.matcher(t);
             boolean found = false;
-            while (m.find()) { found = true; addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4)); }
+            while (m.find()) { found = true; addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4), it.y); }
             if (found) continue;
             m = PAIR_KM_MIN.matcher(t);
-            while (m.find()) { found = true; addPair(pairs, seen, m.group(3), m.group(4), m.group(1), m.group(2)); }
+            while (m.find()) { found = true; addPair(pairs, seen, m.group(3), m.group(4), m.group(1), m.group(2), it.y); }
             if (found) continue;
             m = PAIR_MIN_KM.matcher(t);
-            while (m.find()) { addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4)); }
+            while (m.find()) { addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4), it.y); }
         }
         if (pairs.isEmpty()) { // textos separados: "3 min" + "(0.6 km)"
             Matcher m = PAIR.matcher(all);
-            while (m.find()) addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4));
+            while (m.find()) addPair(pairs, seen, m.group(1), m.group(2), m.group(3), m.group(4), -1);
         }
 
+        // con lectura de imagen, ordenar por posición en pantalla: la recogida va arriba del viaje
+        boolean allY = !pairs.isEmpty();
+        for (double[] p : pairs) if (p.length < 3 || p[2] < 0) allY = false;
+        if (allY) java.util.Collections.sort(pairs, new java.util.Comparator<double[]>() {
+            public int compare(double[] a, double[] b) { return Double.compare(a[2], b[2]); }
+        });
         if (!pairs.isEmpty()) {
             for (double[] p : pairs) { o.min += p[0]; o.km += p[1]; }
             if (pairs.size() >= 2) {
@@ -186,13 +192,13 @@ public class Parser {
         return o;
     }
 
-    static void addPair(List<double[]> pairs, java.util.HashSet<String> seen, String h, String mi, String dist, String unit) {
+    static void addPair(List<double[]> pairs, java.util.HashSet<String> seen, String h, String mi, String dist, String unit, int y) {
         double min = (h != null ? Integer.parseInt(h) * 60 : 0) + Integer.parseInt(mi);
         double km = num(dist);
         if (isMeters(unit)) km /= 1000.0;
         if (km <= 0 || km > 300 || min > 600) return;
         String key = Math.round(min) + "|" + Math.round(km * 10);
-        if (seen.add(key)) pairs.add(new double[]{min, km});
+        if (seen.add(key)) pairs.add(new double[]{min, km, y});
     }
 
     /** Quita textos repetidos y contenedores que solo repiten el texto de sus hijos. */
