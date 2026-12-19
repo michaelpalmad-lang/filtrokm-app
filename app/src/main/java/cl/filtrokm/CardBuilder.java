@@ -102,7 +102,9 @@ public class CardBuilder {
         }
         root.addView(r1);
         root.addView(tv(c, "Ganas " + Parser.clp(net), 20, true));
-        TextView l3 = tv(c, "Falta la distancia del viaje (solo veo " + Parser.km(o.km) + " km)", 14, false);
+        TextView l3 = tv(c, o.priceDoubt
+                ? "No pude leer bien el precio, reintentando… (leí " + Parser.clp(o.price) + " para " + Parser.km(o.km) + " km)"
+                : "Falta la distancia del viaje (solo veo " + Parser.km(o.km) + " km)", 14, false);
         l3.setAlpha(0.9f);
         root.addView(l3);
         return root;

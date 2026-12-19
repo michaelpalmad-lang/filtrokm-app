@@ -39,7 +39,8 @@ public class Parser {
         public double feePct = -1;   // inDrive: "X% de pago por servicio" de esta oferta
         public boolean hasAccept;    // la pantalla tiene "Aceptar por …" (detalle de solicitud)     // se completó leyendo la imagen de la pantalla
         public boolean tripMissing; // solo se encontró la recogida, no el viaje
-        public boolean partial() { return (pairs == 0 && min <= 0) || tripMissing; } // falta distancia/tiempo del viaje
+        public boolean priceDoubt;  // el precio leído no tiene sentido para esa distancia
+        public boolean partial() { return (pairs == 0 && min <= 0) || tripMissing || priceDoubt; } // datos incompletos o dudosos
 
         public double perKm() { return km > 0 ? price / km : 0; }
         public double perHour() { return min > 0 ? price / (min / 60.0) : 0; }
@@ -181,6 +182,7 @@ public class Parser {
         if (low.contains("efectivo") || low.contains("efecti")) o.pago = "Efectivo";
         else if (low.contains("tarjeta") || low.contains("pago en línea") || low.contains("pago móvil")) o.pago = "Tarjeta";
         o.valid = o.price > 0 && o.km > 0.05;
+        checkPrice(o);
         return o;
     }
 
@@ -201,8 +203,8 @@ public class Parser {
             String t = it.text.trim();
             if (t.isEmpty()) continue;
             Item prev = uniq.get(t);
-            if (prev == null) uniq.put(t, new Item(t, it.h));
-            else if (it.h > prev.h) prev.h = it.h;
+            if (prev == null) { Item n = new Item(t, it.h, it.y); n.priceOnly = it.priceOnly; uniq.put(t, n); }
+            else if (it.h > prev.h) { prev.h = it.h; if (it.y >= 0) prev.y = it.y; }
         }
         List<Item> list = new ArrayList<Item>(uniq.values());
         List<Item> out = new ArrayList<Item>();
@@ -222,6 +224,19 @@ public class Parser {
     }
 
     /** El precio es el monto más grande en pantalla (no "+bono", no "$/km"). */
+    static final Pattern BARE_PRICE = Pattern.compile("^[$S§]?\\s?(\\d{1,3}(?:[.,]\\d{3})+)(?![\\d.,])");
+
+    /** Lo que viene después del monto indica que es un extra ya incluido, no el precio. */
+    static boolean isExtra(String after) {
+        String a = after.trim().toLowerCase(Locale.ROOT);
+        return a.startsWith("de ") || a.startsWith("al pasar") || a.startsWith("incluido") || a.startsWith("extra");
+    }
+
+    /** Si da menos de $150 por km bruto, casi seguro se leyó mal el precio. */
+    static void checkPrice(Offer o) {
+        o.priceDoubt = o.price > 0 && o.km > 0.5 && o.price / o.km < 150;
+    }
+
     static long pickPrice(List<Item> items, String all) {
         long best = 0;
         int bestH = -1;
@@ -230,15 +245,25 @@ public class Parser {
             Matcher mm = MONEY.matcher(it.text);
             while (mm.find()) {
                 if (mm.group(1) != null || mm.group(3) != null) continue;
+                if (isExtra(it.text.substring(mm.end()))) continue; // "$800 de tarifa base dinámica", etc.
                 long v = money(mm.group(2));
                 if (v < 300) continue;
                 if (it.h > bestH) { best = v; bestH = it.h; }
+            }
+            // precio grande en la imagen sin "$" reconocido (ej. "S4.100" o "4.100 41,5x")
+            if (it.y >= 0) {
+                Matcher bare = BARE_PRICE.matcher(it.text.trim());
+                if (bare.find() && !isExtra(it.text.trim().substring(bare.end()))) {
+                    long v = money(bare.group(1));
+                    if (v >= 300 && it.h > bestH) { best = v; bestH = it.h; }
+                }
             }
         }
         if (best == 0) {
             Matcher mm = MONEY.matcher(all);
             while (mm.find()) {
                 if (mm.group(1) != null || mm.group(3) != null) continue;
+                if (isExtra(all.substring(mm.end()))) continue;
                 long v = money(mm.group(2));
                 if (v >= 300) return v;
             }
@@ -305,6 +330,7 @@ public class Parser {
             o.min = 0;
         }
         o.valid = o.price > 0 && o.km > 0.05;
+        checkPrice(o);
         return o;
     }
 
